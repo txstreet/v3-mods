@@ -1,0 +1,6 @@
+# TxStreet
+
+- [Creator guide for API 1, compatibility, review and the relay protocol](./AGENTS.md)
+- [JSON Schema for a mod or a catalog](./creator/txstreet.schema.json)
+- [Orbit Buddy starter](./creator/first-mod.json)
+- [Browser creator](/mods?tab=create)
