@@ -1,13 +1,1 @@
-{
-  "mods": [
-    {
-      "api": 1,
-      "id": "shop-fireworks",
-      "name": "Shop Fireworks",
-      "author": "TxStreet",
-      "version": "1.0.0",
-      "effect": "street(\"shop-fireworks\", \"Shop Fireworks\", 8, \"shop\", fx => {\n  fx.burst(\"#ffbc52\", 0.85, 24);\n  fx.ring(\"#89ffe0\", 0.6, 55);\n  fx.at(0.25);\n  fx.ring(\"#89ffe0\", 0.75, 76);\n});",
-      "description": "A burst of gold and two mint ripples light up one visible shop every eight seconds."
-    }
-  ]
-}
+{"mods": []}

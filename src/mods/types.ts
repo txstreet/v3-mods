@@ -23,8 +23,9 @@ export type Mod = {
   author: string
   version: string
   description: string
-  effect?: string
   code?: string[]
+  source?: string
+  controls?: Record<string, import('./sdk').Setting>
   provides?: string[]
   requires?: string[]
   optional?: string[]

@@ -1,9 +1,9 @@
 # TxStreet
 
-- [Pasteable street effect instructions](./AGENTS.md#give-this-to-your-ai-agent)
+- [TypeScript extension instructions for coding agents](./AGENTS.md#give-this-to-your-ai-agent)
 - [Frontend source](https://github.com/txstreet/v3-frontend)
 - [Mods catalog](https://github.com/txstreet/v3-mods)
 - [Creator guide for API 1, compatibility, review and the relay protocol](./AGENTS.md)
 - [JSON Schema for a mod or a catalog](./creator/txstreet.schema.json)
-- [Orbit Buddy starter](./creator/first-mod.json)
+- [Legacy catalog example](./creator/first-mod.json)
 - [Browser creator](/mods?tab=create)

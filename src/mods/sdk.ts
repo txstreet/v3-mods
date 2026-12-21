@@ -1,4 +1,4 @@
-// Build-time API. The browser never constructs any of these functions from JSON.
+// Native extension API. Browser imports use an isolated interpreter and a subset of this interface.
 import type { Component } from 'svelte'
 import type { Container, Graphics } from 'pixi.js'
 import type { Chain, Feature, Street } from '../features'
@@ -140,7 +140,10 @@ export type Extension = {
   optional?: string[]
   exclusive?: string[]
   hosts?: string[]
-  manifest: Omit<Mod, 'code' | 'hosts' | 'provides' | 'requires' | 'optional' | 'exclusive'>
+  manifest: Omit<
+    Mod,
+    'code' | 'source' | 'controls' | 'hosts' | 'provides' | 'requires' | 'optional' | 'exclusive'
+  >
   settings?: Record<string, Setting>
   hooks: Hooks
 }

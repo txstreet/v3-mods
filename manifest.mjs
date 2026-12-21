@@ -1,4 +1,3 @@
-import { parseEffect, effectSource } from './effects.mjs'
 // Shared by the catalog build, browser imports, saved installations and author CLI.
 export const maxEntries = 32
 export const maxBytes = 256 * 1024
@@ -74,7 +73,7 @@ export function endpoint(value) {
   return u.href.replace(/\/$/, '')
 }
 export function validate(m, native = false) {
-  keys(m, 'api id version name author description website visual network provider effect')
+  keys(m, 'api id version name author description website visual network provider')
   check(m.api === 1, 'Use TxStreet mod API 1.')
   check(slug(m.id), 'Use a lowercase id with letters, numbers or hyphens (max 40).')
   check(
@@ -84,20 +83,9 @@ export function validate(m, native = false) {
   for (const [key, n] of Object.entries({ name: 50, author: 50, description: 240 }))
     check(plain(m[key], n), 'Provide ' + key + ' (up to ' + n + ' characters).')
   check(
-    native === true || ['effect', 'visual', 'provider', 'network'].some((k) => k in m),
-    'Include effect, visual, network or provider.',
+    native === true || ['visual', 'provider', 'network'].some((k) => k in m),
+    'Include visual, network or provider.',
   )
-  if ('effect' in m) {
-    check(
-      !native && !m.network && !m.visual && !m.provider,
-      'Keep street effects separate from other capabilities.',
-    )
-    const plan = parseEffect(m.effect)
-    check(
-      plan.id === m.id && plan.name === m.name,
-      'Match the street effect id and name to its listing.',
-    )
-  }
   if ('website' in m)
     check(endpoint(m.website).startsWith('https://'), 'Use an HTTPS project link.')
   if ('visual' in m) visual(m.visual)
@@ -124,28 +112,6 @@ export function validate(m, native = false) {
   check(new TextEncoder().encode(JSON.stringify(m)).length <= 16384, 'Keep each mod under 16 KB.')
   return m
 }
-export function pastedMod(answer) {
-  const effect = effectSource(answer)
-  const { id, name, interval, kind, cues } = parseEffect(effect)
-  return validate({
-    api: 1,
-    id,
-    name,
-    author: 'Local creator',
-    version: '1.0.0',
-    effect,
-    description:
-      'One visible ' +
-      kind +
-      ' every ' +
-      interval +
-      's · ' +
-      cues
-        .map((c) => c.op + ' ' + c.duration + 's')
-        .join(', ')
-        .slice(0, 180),
-  })
-}
 export function parseCatalog(text) {
   check(
     typeof text === 'string' && new TextEncoder().encode(text).length <= maxBytes,
@@ -171,7 +137,7 @@ export function conflicts(a, b) {
   for (const key of a.exclusive ?? []) if (b.exclusive?.includes(key)) hits.push(key)
   const replacesScene = (m) =>
     m.provides?.includes('txstreet.lane@1') && !m.code?.includes('scene@1')
-  const needsScene = (m) => !!m.effect || m.code?.includes('layer') || m.code?.includes('theme')
+  const needsScene = (m) => m.code?.includes('layer') || m.code?.includes('theme')
   if ((replacesScene(a) && needsScene(b)) || (replacesScene(b) && needsScene(a)))
     hits.push('incompatible street renderer (Scene API 1 required)')
   for (const key of a.provides ?? []) if (b.provides?.includes(key)) hits.push(key)

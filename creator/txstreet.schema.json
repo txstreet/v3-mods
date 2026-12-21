@@ -73,11 +73,6 @@
           "pattern": "^[Hh][Tt][Tt][Pp][Ss]://[^\\s\\\\?#/@]+(?:/[^\\s\\\\?#]*)?$",
           "description": "A public HTTPS URL without query, fragment or credentials."
         },
-        "effect": {
-          "type": "string",
-          "maxLength": 8192,
-          "description": "Validated street(...) drawing instructions. Use the runtime parser to check syntax and bounds."
-        },
         "visual": {
           "$ref": "#/$defs/visual"
         },
@@ -88,12 +83,7 @@
           "$ref": "#/$defs/provider"
         }
       },
-      "if": { "required": ["effect"] },
-      "then": { "not": { "anyOf": [{ "required": ["network"] }, { "required": ["provider"] }, { "required": ["visual"] }] } },
       "anyOf": [
-        {
-          "required": ["effect"]
-        },
         {
           "required": ["visual"]
         },
