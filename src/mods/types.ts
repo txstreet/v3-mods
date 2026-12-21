@@ -23,6 +23,7 @@ export type Mod = {
   author: string
   version: string
   description: string
+  effect?: string
   code?: string[]
   provides?: string[]
   requires?: string[]

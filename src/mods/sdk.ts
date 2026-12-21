@@ -87,6 +87,8 @@ export type SceneFrame = {
   scale: number
   origin: number
   targets: () => StreetTarget[]
+  // Visual only, for this render frame. Pass a transaction ID without the tx: prefix.
+  hideTransaction?: (id: string) => void
   // Snapshot only on an interaction. Rendering a node involves GPU readback.
   capture: (target: StreetTarget) => HTMLCanvasElement | undefined
   damage?: Skin['damage']
