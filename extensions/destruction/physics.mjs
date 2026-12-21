@@ -96,45 +96,75 @@ export function kick(origin, point, weight = 1, random = Math.random) {
   }
 }
 
-// Airborne sprites use screen-plane collisions. Reflect the remaining travel
-// at contact so low frame rates don't let them tunnel through a side wall.
-export function ricochet(p, dt, bounds, radius) {
-  const x0 = bounds.left + radius,
-    x1 = bounds.right - radius
-  const y0 = bounds.top + radius,
-    y1 = bounds.bottom - radius
-  if (x0 >= x1 || y0 >= y1) return false
-  let bounced = false
-  let left = Math.min(dt, 0.12)
-  while (left > 0) {
-    const step = Math.min(left, 1 / 60)
-    left -= step
-    p.x += p.vx * step
-    p.y += p.vy * step + 195 * step * step
-    p.vy += 390 * step
-    p.angle += p.spin * step
-    if (p.x < x0 || p.x > x1) {
-      const sign = p.x < x0 ? 1 : -1
-      p.x = Math.max(x0, Math.min(x1, 2 * (sign > 0 ? x0 : x1) - p.x))
-      p.vx = sign * Math.abs(p.vx) * 0.89
-      p.spin *= -0.92
-      bounced = true
+// x/y are a point on the pavement. Height only affects the projected sprite.
+// Aim once at launch so scrolling, resizing and zooming never move a landing.
+const gravity = 1160
+export function launch(p, laser, random = Math.random) {
+  const a = Math.atan2(p.vy, p.vx) + (random() - 0.5) * 1.15
+  const speed = (laser ? 1050 : 450) * (0.74 + random() * 0.52)
+  p.vx = speed * Math.cos(a)
+  p.vy = speed * Math.sin(a) * 0.4
+  p.vz = (laser ? 680 : 475) + 115 * random() + Math.min(55, Math.max(0, p.vz) * 0.17)
+  p.spin = (p.vx < 0 ? -1 : 1) * (4 + random() * 6)
+  p.reach = 0.22 + random() * 0.78
+  return p
+}
+
+// Compress the initial throw toward a point inside the street. Leave some
+// distance for skidding and avoid a line of bodies settling at the same pixel.
+function aim(speed, pos, lo, hi, travel, reach) {
+  if (hi <= lo) return 0
+  if ((pos < lo && speed > 0) || (pos > hi && speed < 0)) return speed
+  const space = (speed < 0 ? pos - lo : hi - pos) * reach
+  if (space < 1) return 0
+  return (space * Math.tanh((speed * travel) / space)) / travel
+}
+
+export function fall(p, dt, bounds, radius) {
+  if (p.reach) {
+    const airtime = (p.vz + Math.sqrt(p.vz * p.vz + 2 * gravity * p.z)) / gravity
+    const range = 1 - Math.exp(-airtime) + 0.1
+    p.vx = aim(p.vx, p.x, bounds.left + radius, bounds.right - radius, range, p.reach)
+    p.vy = aim(p.vy, p.y, bounds.top + radius, bounds.bottom - radius, range, p.reach)
+    p.reach = 0
+  }
+  let impact = 0
+  while (dt > 0) {
+    if (p.z === 0 && p.vz === 0) {
+      if (!p.vx && !p.vy && !p.spin) break
+      const drag = Math.exp(-12 * dt)
+      p.x += (p.vx * (1 - drag)) / 12
+      p.y += (p.vy * (1 - drag)) / 12
+      p.angle += (p.spin * (1 - drag)) / 12
+      p.vx *= drag
+      p.vy *= drag
+      p.spin *= drag
+      if (Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.spin) < 0.2) p.vx = p.vy = p.spin = 0
+      break
     }
-    if (p.y < y0 || p.y > y1) {
-      const sign = p.y < y0 ? 1 : -1
-      p.y = Math.max(y0, Math.min(y1, 2 * (sign > 0 ? y0 : y1) - p.y))
-      p.vy = sign * Math.abs(p.vy) * 0.86
-      p.spin *= -0.88
-      bounced = true
+    // Resolve the exact impact instant, then integrate the remaining time.
+    // Both height and tangential speed lose energy on each ground contact.
+    const z = p.z + dt * (p.vz - (gravity * dt) / 2)
+    const contact = z <= 0
+    const step = contact
+      ? Math.min(dt, (p.vz + Math.sqrt(p.vz * p.vz + 2 * gravity * p.z)) / gravity)
+      : dt
+    const drag = Math.exp(-step)
+    p.x += p.vx * (1 - drag)
+    p.y += p.vy * (1 - drag)
+    p.vx *= drag
+    p.vy *= drag
+    p.angle += p.spin * step
+    p.vz -= gravity * step
+    p.z = contact ? 0 : z
+    dt -= step
+    if (contact) {
+      impact = Math.max(impact, -p.vz)
+      p.vz = p.vz < -110 ? -p.vz * 0.24 : 0
+      p.vx *= 0.44
+      p.vy *= 0.44
+      p.spin *= 0.36
     }
   }
-  return bounced
-}
-export function launch(p, laser, random = Math.random) {
-  const a = Math.atan2(p.vy - p.vz * 0.45, p.vx) + (random() - 0.5) * 1.25
-  const speed = (laser ? 1100 : 465) * (0.74 + random() * 0.58)
-  p.vx = speed * Math.cos(a)
-  p.vy = speed * Math.sin(a)
-  p.spin = (p.vx < 0 ? -1 : 1) * (4 + random() * 6)
-  return p
+  return impact
 }

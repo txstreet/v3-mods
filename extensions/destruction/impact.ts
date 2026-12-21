@@ -1,7 +1,7 @@
 import type { SceneFrame, StreetTarget } from '../../src/mods/sdk'
 import { drawPassenger, paintPassenger } from '../../src/passengerV3.mjs'
 import { sky, type Sky } from './sky'
-import { clamp, fracture, kick, move, ricochet, launch } from './physics.mjs'
+import { clamp, fracture, kick, move, fall, launch } from './physics.mjs'
 
 type Blast = { x: number; y: number; radius: number; laser?: boolean }
 type Beam = { x: number; y: number }
@@ -20,7 +20,7 @@ type Fragment = Body & {
 }
 type Flier = Body & {
   last: number
-  bounce: number
+  landed: number
   start: number
   image: HTMLCanvasElement
   size: number
@@ -86,14 +86,28 @@ function scatter(
       let i = 0
       for (const p of particles) {
         const ready = i++ < painted
-        if (p.delay < age) ricochet(p, Math.min(dt, age - p.delay), bounds, radius)
-        if (beam && now - p.last > 0.2 && (beam.x - p.x) ** 2 + (beam.y - p.y) ** 2 < 1700) {
+        if (p.delay < age) fall(p, Math.min(dt, age - p.delay), bounds, radius)
+        if (
+          beam &&
+          now - p.last > 0.2 &&
+          (beam.x - p.x) ** 2 + (beam.y - (p.y - p.z)) ** 2 < 1700
+        ) {
+          p.vx = p.x - beam.x
+          p.vy = p.y - p.z - beam.y
           launch(p, true)
           p.last = now
         }
         if (fade < 1 && ((i * 79) % 101) / 101 >= fade) continue
         const x = Math.round((p.x - bounds.left) * scale - d * 0.5),
-          y = Math.round((p.y - bounds.top) * scale - d * 0.5)
+          y = Math.round((p.y - p.z - bounds.top) * scale - d * 0.5)
+        // Ground contact for a whole cabin stays in the existing bitmap.
+        const foot = Math.round((p.y - bounds.top) * scale + d * 0.4)
+        if (x >= 0 && x + d < width && foot >= 0 && foot < height) {
+          const base = foot * width + x + (d >> 1)
+          const half = Math.max(1, Math.round(d * (0.32 - 0.17 * clamp(p.z / 170))))
+          const shade = p.z > 75 ? 0x30251d1a : 0x58251d1a
+          for (let k = base - half; k <= base + half; k++) if (!words[k]) words[k] = shade
+        }
         if (x < 0 || x + d >= width || y < 0 || y + d >= height) continue
         if (!ready) {
           // A tile unfolds into its transaction's own character as it lifts off.
@@ -131,7 +145,7 @@ export function impacts() {
       fliers.push({
         ...launch(body, blast.laser),
         last: now,
-        bounce: -1,
+        landed: -1,
         start: now,
         key: target.key,
         size: Math.max(18, target.width),
@@ -265,45 +279,73 @@ export function impacts() {
           fliers.splice(i, 1)
           continue
         }
-        if (beam && now - p.last > 0.18 && Math.hypot(beam.x - p.x, beam.y - p.y) < 48) {
+        if (beam && now - p.last > 0.18 && Math.hypot(beam.x - p.x, beam.y - (p.y - p.z)) < 48) {
           p.vx = p.x - beam.x
-          p.vy = p.y - beam.y
-          p.vz = 0
+          p.vy = p.y - p.z - beam.y
+          p.landed = -1
           launch(p, true)
           p.last = now
           damage.until = now + flightTime
         }
-        if (ricochet(p, Math.min(now - p.start, dt), view.bounds, p.size * 0.61)) p.bounce = now
+        const impact = fall(p, Math.min(now - p.start, dt), view.bounds, p.size * 0.61)
+        if (impact > 350) p.landed = now
         const dest = targets.get(p.key)
-        const t = smooth(clamp(1 - (damage.until - now) / 0.72))
-        const fly = dest ? t : 0
-        const x = p.x + ((dest?.x ?? 0) - p.x) * fly,
-          y = p.y + ((dest?.y ?? 0) - p.y) * fly
-        const size = p.size * (1.12 - fly * 0.12) * (1 - fly) + (dest?.width ?? 0) * fly
+        const recover = smooth(clamp(1 - (damage.until - now) / 0.72))
+        const nearby = dest && Math.hypot(dest.x - p.x, dest.y - p.y) < p.size * 3
+        const join = nearby ? recover : 0
+        const x = p.x + ((dest?.x ?? 0) - p.x) * join
+        const y = p.y + ((dest?.y ?? 0) - p.y) * join
+        const lift = p.z * (1 - recover)
+        const high = clamp(lift / 180)
+        const size = p.size * (1 + high * 0.16) * (1 - join) + (dest?.width ?? 0) * join
+        const contact = p.landed < 0 ? 0 : clamp(1 - (now - p.landed) / 0.18)
+        const foot = y + size * 0.4
         g.save()
-        if (!dest) g.globalAlpha = 1 - t
-        g.translate(x, y - Math.sin(fly * Math.PI) * 26)
-        if (fly === 0 && Math.abs(p.vx) + Math.abs(p.vy) > 520) {
+        if (!nearby) g.globalAlpha = 1 - recover
+        g.fillStyle = high > 0.45 ? '#19223824' : '#19223847'
+        g.beginPath()
+        g.ellipse(
+          x,
+          foot,
+          size * (0.39 - high * 0.18),
+          size * (0.105 - high * 0.04),
+          0,
+          0,
+          2 * Math.PI,
+        )
+        g.fill()
+        if (contact > 0) {
+          g.strokeStyle = 'rgba(242,221,190,' + contact * 0.68 + ')'
+          g.lineWidth = 1.5 * contact
+          g.beginPath()
+          g.ellipse(
+            x,
+            foot,
+            size * (1 - contact * 0.68),
+            size * (0.22 - contact * 0.13),
+            0,
+            0,
+            2 * Math.PI,
+          )
+          g.stroke()
+        }
+        const squash = contact * contact
+        g.translate(x, y - lift + size * 0.09 * squash)
+        if (lift > 3 && Math.abs(p.vx) + Math.abs(p.vy - p.vz) > 620) {
           g.strokeStyle = '#fff7da88'
           g.lineWidth = 1.6
           g.beginPath()
           for (const off of [-0.18, 0, 0.18]) {
             g.moveTo(0, size * off)
-            g.lineTo(-p.vx * 0.041, size * off - p.vy * 0.041)
+            g.lineTo(-p.vx * 0.041, size * off - (p.vy - p.vz) * 0.041)
           }
           g.stroke()
         }
-        const flash = clamp(1 - (now - p.bounce) / 0.16)
-        if (flash > 0) {
-          g.strokeStyle = 'rgba(255,225,152,' + flash + ')'
-          g.lineWidth = 2 * flash
-          g.beginPath()
-          g.arc(0, 0, size * (0.85 - flash * 0.36), 0, Math.PI * 2)
-          g.stroke()
-          g.scale(1 + flash * 0.12, 1 - flash * 0.1)
-        }
+        g.scale(1 + 0.17 * squash, 1 - 0.22 * squash)
+        const stand =
+          p.landed < 0 ? recover : Math.max(recover, smooth(clamp((now - p.landed - 0.7) / 0.36)))
         const turns = Math.round(p.angle / (2 * Math.PI))
-        g.rotate(p.angle * (1 - fly) + turns * 2 * Math.PI * fly)
+        g.rotate(p.angle * (1 - stand) + turns * 2 * Math.PI * stand)
         g.drawImage(p.image, -size / 2, -size / 2, size, size)
         g.restore()
       }

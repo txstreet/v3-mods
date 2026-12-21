@@ -8,7 +8,7 @@
 
 ## Checks
 
-- [ ] Validated with node check.mjs in the catalog repository
+- [ ] Validated with node check.mjs in the mods repository
 - [ ] Enabled, disabled, removed and reloaded on desktop and mobile
 - [ ] Included the compatibility report from AGENTS.md with a reproducible test
 - [ ] Contains no credentials or private endpoints

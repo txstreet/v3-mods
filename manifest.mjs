@@ -1,8 +1,7 @@
-// Shared by the catalog build, browser imports, saved installations and author CLI.
 export const maxEntries = 32
-export const maxBytes = 256 * 1024
 const keys = (obj, list) => {
-  if (!obj || Array.isArray(obj) || typeof obj !== 'object') throw Error('Expected a JSON object.')
+  if (!obj || Array.isArray(obj) || typeof obj !== 'object')
+    throw Error('Expected a manifest object.')
   for (const key of Object.keys(obj))
     if (!list.split(' ').includes(key)) throw Error('Unknown field “' + key.slice(0, 50) + '”.')
 }
@@ -18,47 +17,6 @@ const color = (s) => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s)
 const range = (v, min, max) => Number.isFinite(v) && v >= min && v <= max
 const whole = (v, min, max) => Number.isInteger(v) && range(v, min, max)
 const slug = (s) => typeof s === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(s)
-export const slots = ['companion', 'ring', 'tint', 'scale', 'label']
-function companion(c) {
-  keys(c, 'shapes motion count')
-  check(
-    ['waddle', 'float'].includes(c.motion) && whole(c.count, 1, 3),
-    'Use waddle or float with 1–3 companions.',
-  )
-  check(Array.isArray(c.shapes) && whole(c.shapes.length, 1, 24), 'Provide 1–24 shapes.')
-  for (const row of c.shapes) {
-    check(Array.isArray(row), 'Each shape must be an array.')
-    const [kind, fill, ...xy] = row
-    check(
-      color(fill) &&
-        xy.every((v) => range(v, 0, 32)) &&
-        ((kind === 'oval' && xy.length === 4 && xy[2] > 0 && xy[3] > 0) ||
-          (kind === 'poly' && whole(xy.length, 6, 24) && xy.length % 2 === 0)),
-      'Use oval or poly, a hex color and coordinates from 0 to 32.',
-    )
-  }
-}
-function visual(v) {
-  keys(v, 'chains oneIn minimumFee minimumSize ' + slots.join(' '))
-  check(
-    Array.isArray(v.chains) &&
-      v.chains.length &&
-      v.chains.every((c) => ['eth', 'btc', 'ltc'].includes(c)) &&
-      new Set(v.chains).size === v.chains.length,
-    'Choose unique chains from eth, btc and ltc.',
-  )
-  check(
-    slots.some((k) => k in v),
-    'Choose at least one visual effect.',
-  )
-  if ('oneIn' in v) check(whole(v.oneIn, 1, 100000), 'oneIn must be 1–100000.')
-  if ('minimumFee' in v) check(range(v.minimumFee, 0, 1e9), 'Invalid minimumFee.')
-  if ('minimumSize' in v) check(whole(v.minimumSize, 1, 5), 'minimumSize must be 1–5.')
-  for (const k of ['ring', 'tint']) if (k in v) check(color(v[k]), 'Use #RRGGBB for ' + k + '.')
-  if ('scale' in v) check(range(v.scale, 0.85, 1.2), 'scale must be 0.85–1.2.')
-  if ('label' in v) check(['fee', 'size'].includes(v.label), 'Use fee or size for label.')
-  if ('companion' in v) companion(v.companion)
-}
 export function endpoint(value) {
   check(
     plain(value, 240) && /^https?:\/\/[^\s\\?#]+$/i.test(value),
@@ -72,8 +30,8 @@ export function endpoint(value) {
   )
   return u.href.replace(/\/$/, '')
 }
-export function validate(m, native = false) {
-  keys(m, 'api id version name author description website visual network provider')
+export function validate(m) {
+  keys(m, 'api id version name author description website network provider')
   check(m.api === 1, 'Use TxStreet mod API 1.')
   check(slug(m.id), 'Use a lowercase id with letters, numbers or hyphens (max 40).')
   check(
@@ -82,13 +40,8 @@ export function validate(m, native = false) {
   )
   for (const [key, n] of Object.entries({ name: 50, author: 50, description: 240 }))
     check(plain(m[key], n), 'Provide ' + key + ' (up to ' + n + ' characters).')
-  check(
-    native === true || ['visual', 'provider', 'network'].some((k) => k in m),
-    'Include visual, network or provider.',
-  )
   if ('website' in m)
     check(endpoint(m.website).startsWith('https://'), 'Use an HTTPS project link.')
-  if ('visual' in m) visual(m.visual)
   if ('network' in m) {
     const n = m.network
     keys(n, 'symbol name color relay')
@@ -109,28 +62,11 @@ export function validate(m, native = false) {
       'Provide an Ethereum source id and pollMs from 1000–60000.',
     )
   }
-  check(new TextEncoder().encode(JSON.stringify(m)).length <= 16384, 'Keep each mod under 16 KB.')
+  check(
+    new TextEncoder().encode(JSON.stringify(m)).length <= 16384,
+    'Keep the manifest under 16 KB.',
+  )
   return m
-}
-export function parseCatalog(text) {
-  check(
-    typeof text === 'string' && new TextEncoder().encode(text).length <= maxBytes,
-    'Repository exceeds 256 KB.',
-  )
-  const json = JSON.parse(text)
-  if (!json || !Object.hasOwn(json, 'mods')) return [validate(json)]
-  keys(json, 'mods')
-  check(
-    Array.isArray(json.mods) && whole(json.mods.length, 0, maxEntries),
-    'Use at most 32 mods per catalog.',
-  )
-  const ids = new Set()
-  return json.mods.map((m) => {
-    validate(m)
-    check(!ids.has(m.id), 'Duplicate mod id ' + m.id + '.')
-    ids.add(m.id)
-    return m
-  })
 }
 export function conflicts(a, b) {
   const hits = []
@@ -144,12 +80,6 @@ export function conflicts(a, b) {
   for (const hook of ['rank', 'estimateGas', 'theme'])
     if (a.code?.includes(hook) && b.code?.includes(hook)) hits.push(hook)
   if (a.network && a.network.symbol === b.network?.symbol) hits.push(a.network.symbol.toUpperCase())
-  if (a.visual && b.visual) {
-    const common = a.visual.chains.filter((c) => b.visual.chains.includes(c))
-    for (const key of slots)
-      if (common.length && key in a.visual && key in b.visual)
-        hits.push(common.join('/').toUpperCase() + ' ' + key)
-  }
   return hits
 }
 export function collisions(installed, m) {
