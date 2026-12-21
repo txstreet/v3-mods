@@ -16,9 +16,12 @@ Use a unique lowercase id up to 40 characters, a version like 1.0.0, a name and 
 
 ### Choose the API
 
+Use `manifest.api: 1` for every mod. Omit top-level `sceneApi` for ordinary layers, themes and stats. Only a replacement for `txstreet.lane@1` that hosts other mods’ layers and themes should declare `sceneApi: 1`.
+
 - A pasted extension can use the [same hooks and services](#code-contract) as a bundled mod. Return one self-contained file. The SDK is the only runtime import available for pasted TypeScript. Put browser access inside callbacks. Use a bundled project for package imports and compiled Svelte files.
 - Use `hooks.layer(root, chain, prefs, graphics)` for a pane. It returns `{ update(frame), dispose() }`. Module state is shared across panes, layer state belongs to one pane. A layer can publish stats or control native visuals without drawing anything.
 - **Data → Stats** · Call `frame.stat('My label', value)` to publish a number or short string for the current chain. Pass null to remove it. Values persist until changed or the layer ends. Up to 16 labels per mod per pane, 48 characters per label and 80 per text value. Rows appear only in the street Stats panel and its detached window. For a shared one-second value, compare `Math.floor(frame.time)` with a module-level second, update the shared value on change and call `frame.stat` in both panes.
+- **Stat interactions** · A custom stat row carries `data-chain` and `data-mod-id`. Scope click handlers to your own rows and use the chain to target the correct pane. Remove listeners on disable.
 - **Native visuals** · Call `frame.hideHoverPaths()` on each update to hide transaction route lines, including the segment inside a block. Tooltips, outlines, portraits and clicks stay active. `frame.hideVisual(name)` accepts `hoverPaths`, `hoverTooltips`, `tileOutlines` or `tilePortraits`. Requests combine per pane and reset each frame.
 - **App and data** · Use `hooks.start(host, prefs)` for app-wide behavior and custom DOM. Return a cleanup function. Use `rank`, `estimateGas`, `decoration`, `theme`, `fetchHead` or `decodePool` for their native features. Use top-level `provide` for versioned replacements and declare dependencies, exclusive resources and network hosts. Check [SDK types](https://github.com/txstreet/v3-frontend/blob/main/src/mods/sdk.ts) before writing code.
 - Review runs the module initializer without browser globals. It does not run the hooks or certify safety. Changes to approved source require a fresh decision. Open `/mods?mods=off` to recover. Existing isolated installations need approval before direct access.
@@ -660,6 +663,7 @@ export type Hooks = {
   preview?: Component<SlotProps>
 }
 export type Extension = {
+  // Only for txstreet.lane@1 replacements that host themes and layers.
   sceneApi?: 1
   provide?: Partial<Core> & Record<string, unknown>
   requires?: string[]

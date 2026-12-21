@@ -11,6 +11,17 @@ export const coreKeys = [
   'txstreet.inventory@1',
   'txstreet.seating@1',
 ]
+// Only a replacement renderer can promise to host other mods' layers.
+// An ordinary layer may repeat the version without making that promise.
+export function sceneCapabilities(provides, sceneApi) {
+  if (sceneApi === undefined) return []
+  if (sceneApi !== 1)
+    throw Error(
+      'Unsupported sceneApi. Omit it for ordinary mods. Only compatible lane renderers use sceneApi: 1.',
+    )
+  return provides.includes('txstreet.lane@1') ? ['scene@1'] : []
+}
+
 export function checkContracts(gives, needs) {
   for (const key of [...gives, ...needs]) {
     if (

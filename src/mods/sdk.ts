@@ -140,6 +140,7 @@ export type Hooks = {
   preview?: Component<SlotProps>
 }
 export type Extension = {
+  // Only for txstreet.lane@1 replacements that host themes and layers.
   sceneApi?: 1
   provide?: Partial<Core> & Record<string, unknown>
   requires?: string[]
