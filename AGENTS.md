@@ -166,7 +166,7 @@ export default defineMod({
 | start | Per visualizer session. Return cleanup. Use the host getters for current data and open native inspectors with inspect, address or block. |
 | toolbar, overlay, tool, app | Mount Svelte UI in the header, on the visualizer, in a taskbar window or as a full-screen experience. Use host.open(id) or host.launch(id) for the latter two. |
 | record | Add an action on a tx, address or block header. The standalone share page provides record and prefs with no street host. |
-| settings, preview | Extra controls in Settings → Features and a library cover. Simple toggles and choices are generated from settings, persisted per id and shown in Installed as well. |
+| settings, preview | Extra controls in Settings → Mods and a library cover. Simple toggles and choices are generated from settings, persisted per id and shown in Installed as well. |
 | theme, layer, decoration | Cached canvas pavement and storefronts, block graphics, lifecycle-managed Pixi layers and per-transaction decoration. The fourth layer argument constructs a Graphics child without loading Pixi on the library page. |
 | rank | Return a finite nonnegative strategy score from a transaction, chain, normal bid, next base fee and preferences. ETH competes at each eligible nonce. BTC combines ancestor bids weighted by size. An LTC aggregate has no per-transaction order. |
 | estimateGas | Return a gas estimate for a reconciled ETH row using confirmed history. Invalid values fall back to the built-in model. |
@@ -177,6 +177,10 @@ export default defineMod({
 A mod can supply several hooks. Exclusive themes, ranking and gas estimators are checked on activation. UI contributions can coexist. A custom overlay can still occupy the same pixels as another. Use small, scoped components and avoid global selectors. Theme and visual art can coexist. Runtime hooks receive read-only domain data by convention. Treat the host as shared. Never mutate ledger rows. Confirmation checks, base-fee eligibility, block capacity, parent order and nonce gates remain host-owned. A new core requirement should become a small typed hook with tests.
 
 ### Large mods and outside assets
+
+Only bundled games with a play hook can be requested with `?play=<id>`. A link opens a confirmation dialog. Selecting Enable & start runs the game for this visit without installing it. A reload asks again. A URL cannot supply code, load a repository or approve an extension.
+
+A failed start or a thrown street layer initialization or update disables the affected installed mod. Return cleanup from start and dispose each layer’s listeners, timers and graphics. For recovery, open `/mods?mods=off` and remove or disable the problem extension under Installed.
 
 Approved browser mods and bundled extensions run with the frontend’s permissions. The code registry eagerly imports bundled entry modules even while disabled. Keep imports inert and lazy-load large game views and assets when opened. Review dependencies and external services before adding a directory. Declare HTTPS and WSS origins in `hosts`. These are shown before activation. They describe intent and do not sandbox JavaScript. The optional asset helper in `src/mods/assets.mjs` checks declared HTTPS origins and bounds each response. Supply an AbortSignal, revoke object URLs, release GPU textures, and close subscriptions on teardown. A multiplayer mod operates its own server and can consume host heads and pools. It cannot obtain relay credentials from this API.
 
@@ -375,7 +379,7 @@ Submit reviewed extension folders to [v3-mods](https://github.com/txstreet/v3-mo
 
 Use an existing mod hook first. Keep a missing capability small, typed and tested. Explicitly requested built-in changes can use the core paths below. Keep the recovery page accessible.
 
-- For a built-in style, follow `src/features/golden.ts`. Use a unique id, clear name, description and default. `decorate(rider,chain)` can return a ring, tint, scale or label. The build discovers new files automatically. Use deterministic logic. Later contributions override earlier properties, with visitor rules last.
+- Use the mod decoration hook for rings, tint, scale or labels. Later contributions override earlier properties.
 - For new drawing primitives, extend Feature in `src/features.ts` and the drawing in `src/scene.ts`. For live data changes keep `src/model.mjs` and `../v3-processor/main.go` consistent. Distinguish real data from fixtures.
 - Run `npm test` and `npm run build`. For relay changes also run `go test ./...` inside v3-processor and `npm run check:relay` against the running server. Check live block updates with an inspector open, pending loss and recovery, dragging, resizing, dual desktop and phone selectors. Report the changes and a short prompt to try.
 
@@ -732,6 +736,8 @@ export type Hooks = {
   preview?: Component<SlotProps>
 }
 export type Extension = {
+  // Opt-in for reviewed bundled games only. Return a session cleanup function.
+  play?: (exit: () => void) => () => void
   // Only for txstreet.lane@1 replacements that host themes and layers.
   sceneApi?: 1
   provide?: Partial<Core> & Record<string, unknown>

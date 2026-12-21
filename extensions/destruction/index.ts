@@ -1,4 +1,5 @@
 import { defineMod } from '../../src/mods/sdk'
+import { armed, stop } from './state'
 import Toggle from './Toggle.svelte'
 import Hud from './Hud.svelte'
 import Preview from './Preview.svelte'
@@ -23,6 +24,16 @@ export default defineMod({
     audio: { label: 'Sound effects', initial: false },
     smoke: { label: 'Smoke and embers', initial: true },
     shake: { label: 'Impact shake', initial: true },
+  },
+  play(exit) {
+    armed.set(true)
+    const unsubscribe = armed.subscribe((on) => {
+      if (!on) exit()
+    })
+    return () => {
+      unsubscribe()
+      stop()
+    }
   },
   hooks: { toolbar: Toggle, overlay: Hud, layer: destruction, preview: Preview },
 })

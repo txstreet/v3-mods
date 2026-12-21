@@ -171,6 +171,8 @@ export type Hooks = {
   preview?: Component<SlotProps>
 }
 export type Extension = {
+  // Opt-in for reviewed bundled games only. Return a session cleanup function.
+  play?: (exit: () => void) => () => void
   // Only for txstreet.lane@1 replacements that host themes and layers.
   sceneApi?: 1
   provide?: Partial<Core> & Record<string, unknown>
