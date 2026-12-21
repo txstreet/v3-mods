@@ -1,4 +1,4 @@
-// Native extension API. Browser imports use an isolated interpreter and a subset of this interface.
+// Shared API for bundled and explicitly trusted browser extensions.
 import type { Component } from 'svelte'
 import type { Container, Graphics } from 'pixi.js'
 import type { Chain, Feature, Street } from '../features'
@@ -81,6 +81,7 @@ export type StreetTarget = {
   nodes?: Container[]
   element?: HTMLElement
 }
+export type NativeVisual = (typeof import('./visuals.mjs').nativeVisuals)[number]
 export type SceneFrame = {
   canvas: HTMLCanvasElement
   offset: number
@@ -89,6 +90,11 @@ export type SceneFrame = {
   targets: () => StreetTarget[]
   // Visual only, for this render frame. Pass a transaction ID without the tx: prefix.
   hideTransaction?: (id: string) => void
+  // Per pane and update. Requests combine across mods and expire automatically.
+  hideVisual: (name: NativeVisual) => void
+  hideHoverPaths: () => void
+  // Publish to this chain's Data → Stats until replaced, removed (null) or disposed.
+  stat: (label: string, value: number | string | null) => void
   // Snapshot only on an interaction. Rendering a node involves GPU readback.
   capture: (target: StreetTarget) => HTMLCanvasElement | undefined
   damage?: Skin['damage']

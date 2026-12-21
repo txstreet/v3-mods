@@ -18,4 +18,4 @@ export type Mod = {
   network?: Network
   provider?: { relay: string; source: string; pollMs: number }
 }
-export type Item = { mod: Mod; origin: string; enabled: boolean }
+export type Item = { mod: Mod; origin: string; enabled: boolean; approval?: string }

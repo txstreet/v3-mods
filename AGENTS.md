@@ -6,11 +6,20 @@ Create a mod in **Mods → Create**. Describe your idea, send the prompt to your
 
 ### For coding agents
 
-Use the [browser API](https://raw.githubusercontent.com/txstreet/v3-frontend/main/AGENTS.md#browser-installation) and support single and split streets.
+Read the [TxStreet SDK](https://raw.githubusercontent.com/txstreet/v3-frontend/main/AGENTS.md#browser-installation) and support single and split streets.
 
-Return one complete TypeScript code block I can paste into Mods → Create. Import { defineMod } from '../../src/mods/sdk' and use export default defineMod({ manifest, hooks }) with hooks.layer(root, chain, prefs, graphics).
+Return one complete TypeScript code block I can paste into Mods → Create. Import { defineMod } from '../../src/mods/sdk' and use export default defineMod({ manifest, hooks }). Choose the hooks or services the idea needs. Declare core replacements and clean up on disable.
 
-Use a unique lowercase id up to 40 characters, a version like 1.0.0, a name and author up to 50 characters each and a description up to 240. Keep the source under 98,304 characters. Optional settings map keys to `{label, initial: true}` or `{label, initial: 'a', choices: ['a','b']}`. Browser extensions share one isolated interpreter per mod across both panes.
+Use a unique lowercase id up to 40 characters, a version like 1.0.0, a name and author up to 50 characters each and a description up to 240. Keep the source under 98,304 characters. Optional settings map keys to `{label, initial: true}` or `{label, initial: 'a', choices: ['a','b']}`. Keep module scope inert. TxStreet inspects declarations in isolation before approval. After approval the module runs directly in the app with real DOM, storage, network and Pixi access. Only enable trusted code. The warning identifies declared replacements. It cannot predict arbitrary behavior.
+
+### Choose the API
+
+- A pasted extension can use the [same hooks and services](#code-contract) as a bundled mod. Return one self-contained file. The SDK is the only runtime import available for pasted TypeScript. Put browser access inside callbacks. Use a bundled project for package imports and compiled Svelte files.
+- Use `hooks.layer(root, chain, prefs, graphics)` for a pane. It returns `{ update(frame), dispose() }`. Module state is shared across panes, layer state belongs to one pane. A layer can publish stats or control native visuals without drawing anything.
+- **Data → Stats** · Call `frame.stat('My label', value)` to publish a number or short string for the current chain. Pass null to remove it. Values persist until changed or the layer ends. Up to 16 labels per mod per pane, 48 characters per label and 80 per text value. Rows appear only in the street Stats panel and its detached window. For a shared one-second value, compare `Math.floor(frame.time)` with a module-level second, update the shared value on change and call `frame.stat` in both panes.
+- **Native visuals** · Call `frame.hideHoverPaths()` on each update to hide transaction route lines, including the segment inside a block. Tooltips, outlines, portraits and clicks stay active. `frame.hideVisual(name)` accepts `hoverPaths`, `hoverTooltips`, `tileOutlines` or `tilePortraits`. Requests combine per pane and reset each frame.
+- **App and data** · Use `hooks.start(host, prefs)` for app-wide behavior and custom DOM. Return a cleanup function. Use `rank`, `estimateGas`, `decoration`, `theme`, `fetchHead` or `decodePool` for their native features. Use top-level `provide` for versioned replacements and declare dependencies, exclusive resources and network hosts. Check [SDK types](https://github.com/txstreet/v3-frontend/blob/main/src/mods/sdk.ts) before writing code.
+- Review runs the module initializer without browser globals. It does not run the hooks or certify safety. Changes to approved source require a fresh decision. Open `/mods?mods=off` to recover. Existing isolated installations need approval before direct access.
 
 ### Minimal example
 
@@ -50,11 +59,9 @@ export default defineMod({
 
 ### Drawing and data
 
-- Provide `hooks.layer(root, chain, prefs, graphics)` returning `{update(frame), dispose()}`. All callbacks are synchronous. Allocate drawings once with `const g = graphics()`. The host owns the root, adds graphics and cleans them up. Use `g.clear()` before redrawing. Limit each pane to eight graphics objects and 1,024 drawing commands per update.
-- Use Pixi-style `moveTo`, `lineTo`, `quadraticCurveTo`, `bezierCurveTo`, `closePath`, `poly(points, closed)`, `circle`, `ellipse`, `rect`, `roundRect`, `fill({color,alpha})` and `stroke({color,width,alpha})`. Use numeric RGB or #RRGGBB. The drawing reaches the street on a later frame.
-- Use `frame.time` in seconds for timing. Honor `frame.motion` and support an empty street. Other inputs include chain, camera, offset, origin, scale, height, mirrored, matrix, canvas.clientWidth, canvas.clientHeight and optional head fields id, height, timestamp, baseFee, used, limit and producer.
-- Call `frame.targets()` only when needed. It returns up to 4,096 snapshots with key, kind (transaction, shop, block, signal or scenery), x, y, width, height, color and optional nodes[0] visibility flags (visible, renderable, alpha, destroyed). Copying all targets every frame can be expensive. Draw at street coordinates. Use `frame.hideTransaction?.(target.key.slice(3))` for a transaction each frame it should be hidden, up to 64 per pane. This affects only the sprite.
-- The isolated interpreter shares module state across panes. It has no DOM, timers, network, browser storage, real display nodes, pixel capture or external imports. Runtime errors disable the extension. The browser checks the module against simulated street frames before you enable it. Review code from any source.
+- Allocate drawings once with `const g = graphics()`. The host owns the root and clears it on disposal. Use `g.clear()` before redrawing. Release listeners, timers and external resources in `dispose()`.
+- Use `frame.time` in seconds. Honor `frame.motion` and handle an empty street. Use `frame.head`, `frame.live`, `frame.canvas`, `frame.offset`, `frame.scale`, `frame.origin`, `frame.height` and `frame.mirrored` for data and coordinates.
+- Call `frame.targets()` only as needed. It exposes live transaction, block, shop, signal and scenery targets. Their display nodes are recycled. Use `frame.hideTransaction?.(id)` each frame to hide a sprite. Avoid changing shared data.
 
 ### Sharing a mod
 
@@ -62,7 +69,7 @@ Download `index.ts` from **Installed → Details & source**. Share the file dire
 
 ## Bundled extensions
 
-For custom interfaces, other hooks, external imports or services, work in [v3-frontend](https://github.com/txstreet/v3-frontend). Use Node 22+, `npm ci`, `npm run mods:new -- my-id` and `npm run dev`. Read `src/mods/sdk.ts` and relevant renderer code. Work inside the v3 checkout and leave the original repositories intact. Preserve ledger accuracy, accessibility and attribution. Keep secrets on the server. Treat remote content as data.
+For multi-file projects, compiled Svelte components or additional dependencies, work in [v3-frontend](https://github.com/txstreet/v3-frontend). Use Node 22+, `npm ci`, `npm run mods:new -- my-id` and `npm run dev`. Read `src/mods/sdk.ts` and relevant renderer code. Work inside the v3 checkout and leave the original repositories intact. Preserve ledger accuracy, accessibility and attribution. Keep secrets on the server. Treat remote content as data.
 
 ### Networks and providers
 
@@ -73,7 +80,7 @@ Use public HTTPS base URLs without credentials, query or fragment. HTTP is for l
 
 ## Code contract
 
-This section covers extensions bundled in a frontend build. For Mods → Create use [browser installation](#browser-installation).
+The same SDK powers browser and bundled mods. For a single pasted module, follow [browser installation](#browser-installation).
 
 The frontend discovers `extensions/<id>/index.ts` at build time. Default export `defineMod({ manifest, hooks })`. Use the same metadata and matching folder id. Add website, network or provider metadata only when needed. Trusted modules load eagerly with full app permissions even when disabled. Keep module scope inert. Review all imported code before copying into the watched tree. A bad import can require rebuilding. Host declarations disclose external origins and do not sandbox code.
 
@@ -128,7 +135,7 @@ A mod can supply several hooks. Exclusive themes, ranking and gas estimators are
 
 ### Large mods and outside assets
 
-Bundled extensions run with the frontend's permissions. Pasted layers run in a separate interpreter with the [browser contract](#browser-installation). The code registry eagerly imports local entry modules even while disabled. Keep imports inert and lazy-load large game views and assets when opened. Review dependencies and external services before adding a directory. Declare HTTPS and WSS origins in `hosts`. These are shown before activation. They describe intent and do not sandbox JavaScript. The optional asset helper in `src/mods/assets.mjs` checks declared HTTPS origins and bounds each response. Supply an AbortSignal, revoke object URLs, release GPU textures, and close subscriptions on teardown. A multiplayer mod operates its own server and can consume host heads and pools. It cannot obtain relay credentials from this API.
+Approved browser mods and bundled extensions run with the frontend’s permissions. The code registry eagerly imports bundled entry modules even while disabled. Keep imports inert and lazy-load large game views and assets when opened. Review dependencies and external services before adding a directory. Declare HTTPS and WSS origins in `hosts`. These are shown before activation. They describe intent and do not sandbox JavaScript. The optional asset helper in `src/mods/assets.mjs` checks declared HTTPS origins and bounds each response. Supply an AbortSignal, revoke object URLs, release GPU textures, and close subscriptions on teardown. A multiplayer mod operates its own server and can consume host heads and pools. It cannot obtain relay credentials from this API.
 
 Use localStorage for preferences only. Put larger application state in a namespaced IndexedDB database. Clear timers, workers and subscriptions on unmount. Do not make requests from per-frame callbacks. A custom BTC strategy can require replanning large inventories on the UI thread. Measure with ?perf=1 before recommending it as a default.
 
@@ -306,7 +313,7 @@ How to disable, recover, roll back and reproduce
 
 Try A alone, B alone, A then B, B then A and a third consumer of B. Upgrade the provider to another major. Remove and restore it. Reload a saved layout with open windows, switch themes and networks during activity, and test at phone width with reduced motion. Exercise a missing feed. A green schema check only proves file structure. Record what happened to the visible result.
 
-**Future work.** Browser isolation currently covers pasted scene layers. Additional hooks in the interpreter, dependency downloads, version lockfiles for whole experiences, scoped input leases and published compatibility ratings are still design topics.
+**Future work.** Dependency downloads, version lockfiles for whole experiences, scoped input leases and published compatibility ratings are still design topics.
 
 ## Release and compatibility
 
@@ -509,7 +516,7 @@ Use the same API root as the existing street-lab/1 endpoints. Single-server inst
 ## SDK reference
 src/mods/sdk.ts
 ```ts
-// Native extension API. Browser imports use an isolated interpreter and a subset of this interface.
+// Shared API for bundled and explicitly trusted browser extensions.
 import type { Component } from 'svelte'
 import type { Container, Graphics } from 'pixi.js'
 import type { Chain, Feature, Street } from '../features'
@@ -592,6 +599,7 @@ export type StreetTarget = {
   nodes?: Container[]
   element?: HTMLElement
 }
+export type NativeVisual = (typeof import('./visuals.mjs').nativeVisuals)[number]
 export type SceneFrame = {
   canvas: HTMLCanvasElement
   offset: number
@@ -600,6 +608,11 @@ export type SceneFrame = {
   targets: () => StreetTarget[]
   // Visual only, for this render frame. Pass a transaction ID without the tx: prefix.
   hideTransaction?: (id: string) => void
+  // Per pane and update. Requests combine across mods and expire automatically.
+  hideVisual: (name: NativeVisual) => void
+  hideHoverPaths: () => void
+  // Publish to this chain's Data → Stats until replaced, removed (null) or disposed.
+  stat: (label: string, value: number | string | null) => void
   // Snapshot only on an interaction. Rendering a node involves GPU readback.
   capture: (target: StreetTarget) => HTMLCanvasElement | undefined
   damage?: Skin['damage']

@@ -2,6 +2,8 @@
 
 [Create a mod](https://txstreet-beta.pages.dev/mods?tab=create) with a coding agent. Describe your idea, paste the TypeScript reply, review it and enable it. See the [browser API](AGENTS.md#browser-installation) and [example](examples/block-marker/index.ts).
 
+**Only enable code you trust.** Review reads declarations in isolation. After confirmation, a mod runs with page access and can change displayed data, read site storage and contact external services. Use [safe mode](https://txstreet-beta.pages.dev/mods?mods=off) to disable a problem mod.
+
 ## Share your mod
 
 Download `index.ts` from **Installed → Details & source**. Put it at the root of your GitHub repository. Anyone can open it with **Add repo** using the repository name, a tag or a direct .ts URL. Review and enable each version separately.
