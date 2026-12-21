@@ -6,11 +6,11 @@ Create a mod in **Mods → Create**. Describe your idea, send the prompt to your
 
 ### For coding agents
 
-Return one complete TypeScript code block. Import { defineMod } from '../../src/mods/sdk'. Use export default defineMod({ manifest, hooks }) with api: 1, id, name, author, version and description.
+Return one complete TypeScript code block. Import { defineMod } from '../../src/mods/sdk'. Use export default defineMod({ manifest, hooks }) with api: 1, id, name, author, version, description.
 
-Use direct hooks or services in single and split views. hooks.layer() returns { update(frame) } per pane. frame.time is in seconds. frame.stat(label, value) adds a Data → Stats row. frame.hideHoverPaths() hides routes per frame.
+Use hooks or services for single and split views. Coins use manifest.network + hooks.fetchStreet. hooks.layer() returns { update(frame) }. frame.time uses seconds. frame.stat(label, value) → Data → Stats. frame.hideHoverPaths() hides routes.
 
-Declare core overrides and clean up on disable. [SDK](https://raw.githubusercontent.com/txstreet/v3-mods/main/AGENTS.md)
+Declare replacements and clean up. [SDK](https://raw.githubusercontent.com/txstreet/v3-mods/main/AGENTS.md)
 
 Use a unique lowercase id up to 40 characters, a version like 1.0.0, a name and author up to 50 characters each and a description up to 240. Keep the source under 98,304 characters. Optional settings map keys to `{label, initial: true}` or `{label, initial: 'a', choices: ['a','b']}`. Keep module scope inert. TxStreet inspects declarations in isolation before approval. After approval the module runs directly in the app with real DOM, storage, network and Pixi access. Only enable trusted code. The warning identifies declared replacements. It cannot predict arbitrary behavior.
 
@@ -23,7 +23,8 @@ Use `manifest.api: 1` for every mod. Omit top-level `sceneApi` for ordinary laye
 - **Data → Stats** · Call `frame.stat('My label', value)` to publish a number or short string for the current chain. Pass null to remove it. Values persist until changed or the layer ends. Up to 16 labels per mod per pane, 48 characters per label and 80 per text value. Rows appear only in the street Stats panel and its detached window. For a shared one-second value, compare `Math.floor(frame.time)` with a module-level second, update the shared value on change and call `frame.stat` in both panes.
 - **Stat interactions** · A custom stat row carries `data-chain` and `data-mod-id`. Scope click handlers to your own rows and use the chain to target the correct pane. Remove listeners on disable.
 - **Native visuals** · Call `frame.hideHoverPaths()` on each update to hide transaction route lines, including the segment inside a block. Tooltips, outlines, portraits and clicks stay active. `frame.hideVisual(name)` accepts `hoverPaths`, `hoverTooltips`, `tileOutlines` or `tilePortraits`. Requests combine per pane and reset each frame.
-- **App and data** · Use `hooks.start(host, prefs)` for app-wide behavior and custom DOM. Return a cleanup function. Use `rank`, `estimateGas`, `decoration`, `theme`, `fetchHead` or `decodePool` for their native features. Use top-level `provide` for versioned replacements and declare dependencies, exclusive resources and network hosts. Check [SDK types](https://github.com/txstreet/v3-frontend/blob/main/src/mods/sdk.ts) before writing code.
+- **New coin or chain** · Use [native coins](#native-coins) for both browser and bundled mods. The host renders the street from your data.
+- **App and data** · Use `hooks.start(host, prefs)` for app-wide behavior and custom DOM. Return a cleanup function. Use `rank`, `estimateGas`, `decoration`, `theme`, `fetchStreet` or `decodePool` for their native features. Use top-level `provide` for versioned replacements and declare dependencies, exclusive resources and network hosts. Check [SDK types](https://github.com/txstreet/v3-frontend/blob/main/src/mods/sdk.ts) before writing code.
 - Review runs the module initializer without browser globals. It does not run the hooks or certify safety. Changes to approved source require a fresh decision. Open `/mods?mods=off` to recover. Existing isolated installations need approval before direct access.
 
 ### Minimal example
@@ -68,6 +69,42 @@ export default defineMod({
 - Use `frame.time` in seconds. Honor `frame.motion` and handle an empty street. Use `frame.head`, `frame.live`, `frame.canvas`, `frame.offset`, `frame.scale`, `frame.origin`, `frame.height` and `frame.mirrored` for data and coordinates.
 - Call `frame.targets()` only as needed. It exposes live transaction, block, shop, signal and scenery targets. Their display nodes are recycled. Use `frame.hideTransaction?.(id)` each frame to hide a sprite. Avoid changing shared data.
 
+### Native coins
+
+When asked for a new coin, return one `defineMod` module with `manifest.network` and `hooks.fetchStreet`. TxStreet registers a normal picker entry, supports either side of a split, and owns the street graphics, block maps, shop activity, transaction portraits and Data tabs. No overlay, DOM, scene replacement or separate renderer is needed. The lowercase symbol becomes the lane ID in `frame.chain`, `host.visible`, `host.heads`, `host.pools` and `host.streets`. Routes such as `/v/abc` and `/v/btc-abc` require the mod enabled on the viewing device. `host.inspect(symbol, txid)` and `host.block(symbol, block)` open observed records. Standalone explorer pages, address lookup and indexed historical search use the built-in networks.
+
+Use this shape when the relay already returns a StreetSnapshot. Replace the example origin and path with a verified public endpoint, or translate a real chain API inside the hook.
+
+```ts
+import { defineMod } from '../../src/mods/sdk'
+export default defineMod({
+  manifest: {
+    api: 1, id: 'abc-street', version: '1.0.0', author: 'Community',
+    name: 'ABC street', description: 'Block and pending activity on ABC.',
+    network: {
+      symbol: 'abc', name: 'ABC', color: '#417ebc', glyph: 'A',
+      relay: 'https://example.org', feeUnit: 'atoms/byte', sizeUnit: 'bytes',
+      pollMs: 5000, shops: [{ id: 'payments', name: 'Payments', icon: 'P' }]
+    }
+  },
+  hosts: ['https://example.org'],
+  hooks: {
+    async fetchStreet(network, signal, prefs) {
+      const response = await fetch(network.relay + '/snapshot', { signal, credentials: 'omit' })
+      if (!response.ok) throw Error('Feed unavailable')
+      return await response.json()
+    }
+  }
+})
+```
+
+- Require an unused `symbol` of 2–10 lowercase alphanumerics starting with a letter. ETH, BTC, LTC, ARB, ARBI, ARBITRUM and BASE are reserved. Provide a name up to 40 characters, #RRGGBB color and public HTTPS relay base URL without credentials, query or fragment. Declare origins in `hosts`. Check browser CORS and rate limits. Never embed a key. Explain if a relay is required.
+- Optional fields include `glyph` (1–3 characters), `feeUnit`, `sizeUnit` (up to 24 characters each), `pollMs` (1000–60000, default 5000) and up to 18 `shops` with unique lowercase slug id, name and optional color and icon. Set each row’s `activity` to its shop id. Unclassified rows use the first shop. Omitting shops creates one network storefront.
+- Return `{block, pending, stats?, projections?}` per poll. A confirmed block has `{id, parent, height, timestamp, used, limit, rows, producer?}`. Use hashes for id and parent, Unix seconds for timestamp and a positive limit in the same capacity units as used and row size. Supply confirmed rows in inclusion order. The last 12 observed linked blocks remain inspectable. A changed parent drops incompatible history.
+- A row has `{id, fee, size, activity?, amount?, paid?, seen?}`. Use a finite nonnegative fee **rate per size unit**, positive size, optional amount and total fee strings with units, and first-seen Unix seconds. Omit unavailable amounts. IDs are case-sensitive, 1–160 letters, numbers, dots, underscores, hyphens or internal colons. Avoid reserved renderer names `confirmed` and prefixes `confirmed:`, `bus:`, `house:`. Each array accepts up to 10,000 distinct rows. Use `pending: null` for unavailable or incomplete pool data, `[]` for a measured empty pool. Never use recent confirmed rows as pending or invent rates. Throw on failure.
+- TxStreet packs pending transactions by descending rate up to 25 blocks and queues the remainder. For chain-specific rules return `projections` as up to 25 ordered arrays of pending IDs starting with the next height. Each ID may appear once, and each array must fit the limit. Unassigned IDs wait. Optional `stats` maps up to 32 short labels to finite numbers or short text for Data → Stats.
+- The host polls once per active network while visible or inspected. Use the supplied signal for every request. It aborts on teardown or after 20 seconds. Failed reads clear pending data and retry. Test two different coins, a chain split with Bitcoin, swapping, refresh, disabling while loading, blocks only, a replacement block and the transition from pending to confirmed in an open inspector.
+
 ### Sharing a mod
 
 Download `index.ts` from **Installed → Details & source**. Share the file directly or put it at the root of a public repository. **Add repo** accepts `owner/repo`, `owner/repo@tag`, a GitHub repo URL or a direct HTTPS .ts URL. The file opens in the same review box as pasted code. Downloads omit credentials. Source, preferences and enabled state stay in this browser. Updates require another review. Safe mode is `/mods?mods=off`.
@@ -80,7 +117,7 @@ For multi-file projects, compiled Svelte components or additional dependencies, 
 
 Use public HTTPS base URLs without credentials, query or fragment. HTTP is for loopback development. Relays must permit cross-origin reads. Review the displayed host and expected coverage. Keep private credentials on the server.
 
-- `network` requires `name` (up to 40), `symbol` (2–10 lowercase alphanumerics starting with a letter, excluding eth, btc, ltc, arb and base), `color` and `relay`. Selecting the coin opens its independent block board. GET `/blocks/<symbol>` returns a block such as `{"id":"b7","height":7,"rows":[{"id":"t1","fee":2,"size":3}]}`. Limit 4 MiB and 10,000 unique rows. IDs use letters, numbers, dot, colon, underscore or hyphen, up to 160 characters. Positive weight comes from used, vsize, size or 1 in that order. Document units. A fully custom street needs code.
+- For a new street use [native coins](#native-coins). A mod that supplies only `network` or `hooks.fetchHead` keeps the separate block board. Its default GET `/blocks/<symbol>` expects a block like `{"id":"b7","height":7,"rows":[{"id":"t1","fee":2,"size":3}]}` within 4 MiB and 10,000 unique rows.
 - `provider` requires `relay`, `source` (same syntax as id) and integer `pollMs` from 1000 to 60000. Select in **Settings → Data → Ethereum**. Serve GET `/pool/eth?source=<source>&since=0` with a street-lab/1 snapshot, then snapshots or deltas using the previous cursor. Source must match. Limit 12 MiB and 50,000 entries. Supply sender, nonce, actual amounts and fees, size and coverage. See the [relay protocol](#relay-protocol) for the wire format. Existing head and lookup services continue independently. Never represent a partial or stale feed as a complete current pool.
 
 ## Code contract
@@ -133,7 +170,8 @@ export default defineMod({
 | theme, layer, decoration | Cached canvas pavement and storefronts, block graphics, lifecycle-managed Pixi layers and per-transaction decoration. The fourth layer argument constructs a Graphics child without loading Pixi on the library page. |
 | rank | Return a finite nonnegative strategy score from a transaction, chain, normal bid, next base fee and preferences. ETH competes at each eligible nonce. BTC combines ancestor bids weighted by size. An LTC aggregate has no per-transaction order. |
 | estimateGas | Return a gas estimate for a reconciled ETH row using confirmed history. Invalid values fall back to the built-in model. |
-| fetchHead, street | Include network metadata. Normalize an alternative source into the generic block board or replace the board with your own Svelte view. A separate coin uses this window or an app view. Core split lanes, shared routing and native lookup formats still use the built-in chains. |
+| fetchStreet | Add a [native coin](#native-coins) using its own real block and pending feed in the normal picker and lanes. |
+| fetchHead, street | Optional standalone board adapters for a mod that only needs a window. |
 | decodePool | Include provider metadata. Translate the body returned by the Ethereum pool URL to street-lab/1 JSON before canonical validation. The selected provider controls pending data only. |
 
 A mod can supply several hooks. Exclusive themes, ranking and gas estimators are checked on activation. UI contributions can coexist. A custom overlay can still occupy the same pixels as another. Use small, scoped components and avoid global selectors. Theme and visual art can coexist. Runtime hooks receive read-only domain data by convention. Treat the host as shared. Never mutate ledger rows. Confirmation checks, base-fee eligibility, block capacity, parent order and nonce gates remain host-owned. A new core requirement should become a small typed hook with tests.
@@ -353,7 +391,7 @@ This is the implemented browser–relay contract. A backend can use any language
 
 ### Mod integrations
 
-The built-in ETH, BTC and LTC profile below remains unchanged. [Bundled TypeScript extensions](https://github.com/txstreet/v3-frontend/blob/main/AGENTS.md#networks-and-providers) add individually selected Ethereum sources and independent network block views. Ethereum wire IDs are scoped to the local mod id before reducing packets, so equal provider names do not combine inventories. Remote providers use credential-free browser requests. Cross-origin relays must allow the public frontend origin. Extensions can also provide custom transports and service replacements.
+The built-in ETH, BTC and LTC profile below remains unchanged. Browser and bundled mods can add [native coins](https://github.com/txstreet/v3-frontend/blob/main/AGENTS.md#native-coins) with `manifest.network` and `hooks.fetchStreet`. The hook adapts a public API or relay into a StreetSnapshot for the native renderer. [Ethereum providers](https://github.com/txstreet/v3-frontend/blob/main/AGENTS.md#networks-and-providers) use a separate pool contract. Ethereum wire IDs are scoped to the local mod id before reducing packets, so equal provider names do not combine inventories. Remote providers use credential-free browser requests. Cross-origin relays must allow the public frontend origin. Extensions can also provide custom transports and service replacements.
 
 ### Try an alternative relay
 
@@ -524,7 +562,7 @@ src/mods/sdk.ts
 // Shared API for bundled and explicitly trusted browser extensions.
 import type { Component } from 'svelte'
 import type { Container, Graphics } from 'pixi.js'
-import type { Chain, Feature, Street } from '../features'
+import type { Chain, Feature } from '../features'
 import type { Block, Transaction } from '../live'
 import type { Pool } from '../mempool'
 import type { Traffic } from '../traffic'
@@ -544,7 +582,7 @@ export interface Core {
     url: URL,
     services: Services,
   ) => Component<{ url: URL; services: Services }> | undefined
-  'txstreet.lane@1': Component<{ chain: Chain; mirrored: boolean; host: Host }> | undefined
+  'txstreet.lane@1': Component<{ chain: string; mirrored: boolean; host: Host }> | undefined
 }
 export interface Services {
   get<K extends keyof Core>(key: K): Core[K]
@@ -555,13 +593,13 @@ export type Host = {
   readonly services: Services
   readonly sceneMods: Running[]
   readonly skin?: Skin
-  readonly heads: Readonly<Record<Chain, Block | null>>
-  readonly pools: Readonly<Record<Chain, Pool | null>>
-  readonly streets: Readonly<Partial<Record<Chain, Traffic>>>
-  readonly visible: readonly Street[]
-  inspect: (chain: Chain, id: string) => void
+  readonly heads: Readonly<Record<string, Block | null | undefined>>
+  readonly pools: Readonly<Record<string, Pool | null | undefined>>
+  readonly streets: Readonly<Partial<Record<string, Traffic>>>
+  readonly visible: readonly string[]
+  inspect: (chain: string, id: string) => void
   address: (chain: Chain, id: string) => void
-  block: (chain: Chain, block: Block) => void
+  block: (chain: string, block: Block) => void
   open: (id: string) => void
   launch: (id: string) => void
 }
@@ -580,8 +618,8 @@ export type Skin = {
     bounds: { left: number; curb: number; right: number; height: number },
   ) => void
   shop?: (ctx: CanvasRenderingContext2D, shop: Shop, seed: number, sign: number) => void
-  bus?: (parts: { front: Graphics; shell: Graphics; rear: Graphics; chain: Street }) => void
-  colors?: (chain: Street) => [number, number, number]
+  bus?: (parts: { front: Graphics; shell: Graphics; rear: Graphics; chain: string }) => void
+  colors?: (chain: string) => [number, number, number]
   progress?: number
   damage?: Partial<Record<StreetTarget['kind'], DamageArt>>
 }
@@ -622,7 +660,7 @@ export type SceneFrame = {
   capture: (target: StreetTarget) => HTMLCanvasElement | undefined
   damage?: Skin['damage']
   matrix: boolean
-  chain: Chain
+  chain: string
   time: number
   camera: number
   height: number
@@ -632,6 +670,32 @@ export type SceneFrame = {
   mirrored: boolean
 }
 export type Layer = { update: (frame: SceneFrame) => void; dispose?: () => void }
+// fee is the rate per size unit. Amounts and totals are display strings with units.
+export type StreetRow = {
+  id: string
+  fee: number
+  size: number
+  activity?: string
+  amount?: string
+  paid?: string
+  seen?: number
+}
+export type StreetSnapshot = {
+  block: {
+    id: string
+    parent: string
+    height: number
+    timestamp: number // Unix seconds
+    limit: number
+    used: number
+    producer?: string
+    rows: StreetRow[]
+  }
+  pending: StreetRow[] | null // null = unavailable, [] = observed empty
+  stats?: Record<string, string | number>
+  // Optional chain-specific ordered block templates, nearest first.
+  projections?: string[][]
+}
 export type Hooks = {
   // Exclusive policy hooks. Scores are separate from actual fees.
   rank?: (
@@ -647,10 +711,15 @@ export type Hooks = {
     prefs: Preferences,
   ) => number
   // Custom HTTP/data protocols normalize to the same internal records.
+  fetchStreet?: (
+    network: Network,
+    signal: AbortSignal,
+    prefs: Preferences,
+  ) => Promise<StreetSnapshot>
   fetchHead?: (network: Network, signal: AbortSignal, prefs: Preferences) => Promise<unknown>
   decodePool?: (wire: unknown, prefs: Preferences) => unknown
   theme?: Skin
-  layer?: (root: Container, chain: Chain, prefs: Preferences, graphics: () => Graphics) => Layer
+  layer?: (root: Container, chain: string, prefs: Preferences, graphics: () => Graphics) => Layer
   decoration?: (prefs: Preferences) => Feature['decorate']
   start?: (host: Host, prefs: Preferences) => void | (() => void)
   toolbar?: Component<SlotProps>

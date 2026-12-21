@@ -1,4 +1,14 @@
-export type Network = { symbol: string; name: string; color: string; relay: string }
+export type Network = {
+  symbol: string
+  name: string
+  color: string
+  relay: string
+  glyph?: string
+  feeUnit?: string
+  sizeUnit?: string
+  pollMs?: number
+  shops?: { id: string; name: string; color?: string; icon?: string }[]
+}
 export type Mod = {
   api: 1
   id: string

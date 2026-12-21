@@ -1,7 +1,7 @@
 // Shared API for bundled and explicitly trusted browser extensions.
 import type { Component } from 'svelte'
 import type { Container, Graphics } from 'pixi.js'
-import type { Chain, Feature, Street } from '../features'
+import type { Chain, Feature } from '../features'
 import type { Block, Transaction } from '../live'
 import type { Pool } from '../mempool'
 import type { Traffic } from '../traffic'
@@ -21,7 +21,7 @@ export interface Core {
     url: URL,
     services: Services,
   ) => Component<{ url: URL; services: Services }> | undefined
-  'txstreet.lane@1': Component<{ chain: Chain; mirrored: boolean; host: Host }> | undefined
+  'txstreet.lane@1': Component<{ chain: string; mirrored: boolean; host: Host }> | undefined
 }
 export interface Services {
   get<K extends keyof Core>(key: K): Core[K]
@@ -32,13 +32,13 @@ export type Host = {
   readonly services: Services
   readonly sceneMods: Running[]
   readonly skin?: Skin
-  readonly heads: Readonly<Record<Chain, Block | null>>
-  readonly pools: Readonly<Record<Chain, Pool | null>>
-  readonly streets: Readonly<Partial<Record<Chain, Traffic>>>
-  readonly visible: readonly Street[]
-  inspect: (chain: Chain, id: string) => void
+  readonly heads: Readonly<Record<string, Block | null | undefined>>
+  readonly pools: Readonly<Record<string, Pool | null | undefined>>
+  readonly streets: Readonly<Partial<Record<string, Traffic>>>
+  readonly visible: readonly string[]
+  inspect: (chain: string, id: string) => void
   address: (chain: Chain, id: string) => void
-  block: (chain: Chain, block: Block) => void
+  block: (chain: string, block: Block) => void
   open: (id: string) => void
   launch: (id: string) => void
 }
@@ -57,8 +57,8 @@ export type Skin = {
     bounds: { left: number; curb: number; right: number; height: number },
   ) => void
   shop?: (ctx: CanvasRenderingContext2D, shop: Shop, seed: number, sign: number) => void
-  bus?: (parts: { front: Graphics; shell: Graphics; rear: Graphics; chain: Street }) => void
-  colors?: (chain: Street) => [number, number, number]
+  bus?: (parts: { front: Graphics; shell: Graphics; rear: Graphics; chain: string }) => void
+  colors?: (chain: string) => [number, number, number]
   progress?: number
   damage?: Partial<Record<StreetTarget['kind'], DamageArt>>
 }
@@ -99,7 +99,7 @@ export type SceneFrame = {
   capture: (target: StreetTarget) => HTMLCanvasElement | undefined
   damage?: Skin['damage']
   matrix: boolean
-  chain: Chain
+  chain: string
   time: number
   camera: number
   height: number
@@ -109,6 +109,32 @@ export type SceneFrame = {
   mirrored: boolean
 }
 export type Layer = { update: (frame: SceneFrame) => void; dispose?: () => void }
+// fee is the rate per size unit. Amounts and totals are display strings with units.
+export type StreetRow = {
+  id: string
+  fee: number
+  size: number
+  activity?: string
+  amount?: string
+  paid?: string
+  seen?: number
+}
+export type StreetSnapshot = {
+  block: {
+    id: string
+    parent: string
+    height: number
+    timestamp: number // Unix seconds
+    limit: number
+    used: number
+    producer?: string
+    rows: StreetRow[]
+  }
+  pending: StreetRow[] | null // null = unavailable, [] = observed empty
+  stats?: Record<string, string | number>
+  // Optional chain-specific ordered block templates, nearest first.
+  projections?: string[][]
+}
 export type Hooks = {
   // Exclusive policy hooks. Scores are separate from actual fees.
   rank?: (
@@ -124,10 +150,15 @@ export type Hooks = {
     prefs: Preferences,
   ) => number
   // Custom HTTP/data protocols normalize to the same internal records.
+  fetchStreet?: (
+    network: Network,
+    signal: AbortSignal,
+    prefs: Preferences,
+  ) => Promise<StreetSnapshot>
   fetchHead?: (network: Network, signal: AbortSignal, prefs: Preferences) => Promise<unknown>
   decodePool?: (wire: unknown, prefs: Preferences) => unknown
   theme?: Skin
-  layer?: (root: Container, chain: Chain, prefs: Preferences, graphics: () => Graphics) => Layer
+  layer?: (root: Container, chain: string, prefs: Preferences, graphics: () => Graphics) => Layer
   decoration?: (prefs: Preferences) => Feature['decorate']
   start?: (host: Host, prefs: Preferences) => void | (() => void)
   toolbar?: Component<SlotProps>

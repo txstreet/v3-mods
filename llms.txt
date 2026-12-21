@@ -1,6 +1,7 @@
 # TxStreet mods
 
 - [Browser API and TypeScript example](./AGENTS.md#browser-installation)
+- [Add a native coin with fetchStreet](./AGENTS.md#native-coins)
 - [Bundled extensions](./AGENTS.md#bundled-extensions)
 - [Frontend](https://github.com/txstreet/v3-frontend)
 - [Community mods](https://github.com/txstreet/v3-mods)

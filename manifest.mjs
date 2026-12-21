@@ -44,15 +44,38 @@ export function validate(m) {
     check(endpoint(m.website).startsWith('https://'), 'Use an HTTPS project link.')
   if ('network' in m) {
     const n = m.network
-    keys(n, 'symbol name color relay')
+    keys(n, 'symbol name color relay glyph feeUnit sizeUnit pollMs shops')
     check(
       typeof n.symbol === 'string' &&
         /^[a-z][a-z0-9]{1,9}$/.test(n.symbol) &&
-        !['btc', 'eth', 'ltc', 'arb', 'base'].includes(n.symbol),
+        !['btc', 'eth', 'ltc', 'arb', 'base', 'arbi', 'arbitrum'].includes(n.symbol),
       'Choose a new lowercase network symbol (2–10 characters).',
     )
     check(plain(n.name, 40) && color(n.color), 'Provide network name and #RRGGBB color.')
     endpoint(n.relay)
+    for (const key of ['glyph', 'feeUnit', 'sizeUnit'])
+      if (key in n)
+        check(plain(n[key], key === 'glyph' ? 3 : 24), 'Provide a short network ' + key + '.')
+    if ('pollMs' in n) check(whole(n.pollMs, 1000, 60000), 'Use a pollMs between 1000 and 60000.')
+    if ('shops' in n) {
+      check(
+        Array.isArray(n.shops) && n.shops.length > 0 && n.shops.length <= 18,
+        'Provide 1–18 shops.',
+      )
+      const ids = new Set()
+      for (const shop of n.shops) {
+        keys(shop, 'id name color icon')
+        check(
+          slug(shop.id) &&
+            !ids.has(shop.id) &&
+            plain(shop.name, 40) &&
+            (!('color' in shop) || color(shop.color)) &&
+            (!('icon' in shop) || plain(shop.icon, 3)),
+          'Each shop needs a unique lowercase id, name and optional #RRGGBB color or short icon.',
+        )
+        ids.add(shop.id)
+      }
+    }
   }
   if ('provider' in m) {
     keys(m.provider, 'relay source pollMs')
