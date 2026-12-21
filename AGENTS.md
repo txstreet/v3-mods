@@ -6,9 +6,11 @@ Create a mod in **Mods → Create**. Describe your idea, send the prompt to your
 
 ### For coding agents
 
-Read the [TxStreet SDK](https://raw.githubusercontent.com/txstreet/v3-frontend/main/AGENTS.md#browser-installation) and support single and split streets.
+Return one complete TypeScript code block. Import { defineMod } from '../../src/mods/sdk'. Use export default defineMod({ manifest, hooks }) with api: 1, id, name, author, version and description.
 
-Return one complete TypeScript code block I can paste into Mods → Create. Import { defineMod } from '../../src/mods/sdk' and use export default defineMod({ manifest, hooks }). Choose the hooks or services the idea needs. Declare core replacements and clean up on disable.
+Use direct hooks or services in single and split views. hooks.layer() returns { update(frame) } per pane. frame.time is in seconds. frame.stat(label, value) adds a Data → Stats row. frame.hideHoverPaths() hides routes per frame.
+
+Declare core overrides and clean up on disable. [SDK](https://raw.githubusercontent.com/txstreet/v3-mods/main/AGENTS.md)
 
 Use a unique lowercase id up to 40 characters, a version like 1.0.0, a name and author up to 50 characters each and a description up to 240. Keep the source under 98,304 characters. Optional settings map keys to `{label, initial: true}` or `{label, initial: 'a', choices: ['a','b']}`. Keep module scope inert. TxStreet inspects declarations in isolation before approval. After approval the module runs directly in the app with real DOM, storage, network and Pixi access. Only enable trusted code. The warning identifies declared replacements. It cannot predict arbitrary behavior.
 
