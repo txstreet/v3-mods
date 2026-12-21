@@ -14,21 +14,11 @@ function choose(frame: SceneFrame, kind: string) {
   return candidates[Math.floor(Math.random() * candidates.length)]
 }
 
-function bolt(x: number, y: number, top: number) {
-  const points = [x + Math.random() * 90 - 45, top]
-  const count = Math.max(5, Math.ceil((y - top) / 24))
-  for (let i = 1; i < count; i++) {
-    points.push(x + (Math.random() - 0.5) * 48, top + ((y - top) * i) / count)
-  }
-  return [...points, x, y]
-}
-
 // The two street panes share a clock per installation. Scan only on a deadline.
 // A temporarily empty pane yields to its neighbor. Don't poll an empty street every frame.
 export function effectLayer(source: string): NonNullable<Hooks['layer']> {
   const { kind, interval, cues } = parseEffect(source)
   const lastEnd = Math.max(...cues.map((c) => c.start + c.duration))
-  const hasBolt = cues.some((c) => c.op === 'bolt')
   const panes = new Set<symbol>()
   const checked = new Set<symbol>()
   let next = 0,
@@ -37,7 +27,7 @@ export function effectLayer(source: string): NonNullable<Hooks['layer']> {
     const pane = Symbol()
     panes.add(pane)
     const ink = graphics()
-    let hit: { id: string; time: number; x: number; y: number; path: number[] } | undefined
+    let hit: { id: string; time: number; x: number; y: number } | undefined
     let painted = false
     function clear() {
       if (painted) ink.clear()
@@ -59,7 +49,6 @@ export function effectLayer(source: string): NonNullable<Hooks['layer']> {
                 time: now,
                 x,
                 y,
-                path: hasBolt ? bolt(x, y, frame.offset - 16) : [],
               }
               next = now + interval
               turn = undefined
@@ -77,7 +66,7 @@ export function effectLayer(source: string): NonNullable<Hooks['layer']> {
         }
         if (!hit) return
         clear()
-        const { x, y, path, id } = hit
+        const { x, y, id } = hit
         const age = now - hit.time
         if (age >= lastEnd) {
           hit = undefined
@@ -97,21 +86,10 @@ export function effectLayer(source: string): NonNullable<Hooks['layer']> {
           }
           painted = true
           const alpha = 1 - t
-          if (op === 'bolt') {
-            ink.poly(path, false).stroke({ width: 11, color, alpha: 0.36 * alpha })
-            ink.poly(path, false).stroke({ width: 5, color, alpha })
-            ink.poly(path, false).stroke({ width: 2, color: 0xffffff, alpha })
-            for (let i = 4; i < path.length - 3; i += 8) {
-              const a = path[i],
-                b = path[i + 1],
-                side = i % 16 === 4 ? 1 : -1
-              ink
-                .moveTo(a, b)
-                .lineTo(a + side * 18, b + 9)
-                .lineTo(a + side * 14, b + 16)
-                .lineTo(a + side * 28, b + 28)
-                .stroke({ width: 1.6, color: 0xdffaff, alpha })
-            }
+          if (op === 'path') {
+            ink.moveTo(x + args[1], y + args[2])
+            for (let i = 3; i < args.length; i += 2) ink.lineTo(x + args[i], y + args[i + 1])
+            ink.stroke({ color, width: args[0], alpha })
           } else if (op === 'ring') {
             ink
               .circle(x, y, Math.min(8, args[0]) * alpha + args[0] * t)

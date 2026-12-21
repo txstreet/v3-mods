@@ -12,4 +12,4 @@ To try the catalog in this repository, open **Mods → Add repo**, enter `txstre
 
 ## Build a full extension
 
-Use the [frontend checkout](https://github.com/txstreet/v3-frontend) for TypeScript. Read the [SDK](https://github.com/txstreet/v3-frontend/blob/main/src/mods/sdk.ts) and [Lightning Strike](https://github.com/txstreet/v3-frontend/tree/main/extensions/lightning). This repository carries a snapshot of the validator, guide, SDK and examples. Full extensions need a reviewed frontend build. Never run arbitrary code pasted from chat.
+Use the [frontend checkout](https://github.com/txstreet/v3-frontend) for TypeScript. Read the [SDK](https://github.com/txstreet/v3-frontend/blob/main/src/mods/sdk.ts) and [Destruction Mode](https://github.com/txstreet/v3-frontend/tree/main/extensions/destruction). This repository carries a snapshot of the validator, guide, SDK and examples. Full extensions need a reviewed frontend build. Never run arbitrary code pasted from chat.
