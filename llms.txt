@@ -1,9 +1,9 @@
 # TxStreet
 
+Mods → Create accepts a single TypeScript module with export default defineMod and hooks.layer. Use the browser revision 2 example in AGENTS.md. Manifest api stays at 1. Generate TypeScript for all new replies.
+
 - [TypeScript extension instructions for coding agents](./AGENTS.md#give-this-to-your-ai-agent)
 - [Frontend source](https://github.com/txstreet/v3-frontend)
 - [Mods catalog](https://github.com/txstreet/v3-mods)
 - [Creator guide for API 1, compatibility, review and the relay protocol](./AGENTS.md)
-- [JSON Schema for a mod or a catalog](./creator/txstreet.schema.json)
-- [Legacy catalog example](./creator/first-mod.json)
 - [Browser creator](/mods?tab=create)
